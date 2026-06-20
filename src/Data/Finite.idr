@@ -43,14 +43,20 @@ public export
   values {n = 0}   = [[]]
   values {n = S k} = [| values :: values |]
 
-weaken : List (Fin k) -> List (Fin $ S k)
-weaken []        = []
-weaken (x :: xs) = weaken x :: weaken xs
-
-fins : {n : _} -> List (Fin n)
-fins {n = 0}   = []
-fins {n = S k} = last :: weaken (fins {n = k})
+-- Denotationally equivalent to `Data.Fin.allFins`, but runs in linear, instead
+-- of quadratic time. This is done by leveraging the runtime optimisation of
+-- natural-number shaped datatypes as described here:
+-- https://idris2.readthedocs.io/en/latest/reference/builtins.html
+-- Similar function also appears in `Data.Array.Index.allFinsFast` in the
+-- `idris2-array` library.
+allFinsLinear : (n : Nat) -> List (Fin n)
+allFinsLinear 0 = []
+allFinsLinear (S n) = go [] last
+  where
+    go : List (Fin k) -> Fin k -> List (Fin k)
+    go xs FZ     = FZ :: xs
+    go xs (FS x) = go (FS x :: xs) (assert_smaller (FS x) $ weaken x)
 
 public export %inline
 {n : _} -> Finite (Fin n) where
-  values = fins
+  values = allFinsLinear n
